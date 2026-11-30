@@ -16,8 +16,8 @@ bundler, no Unity, no build step. The repo files *are* the build.
 | CDN folder | `pinball/` |
 | Entry | `games/pinball.html` |
 | Public URL | **TBD: confirm with the platform team before the first CDN promotion.** |
-| Last tag before this doc | none |
-| **Next release** | **`v1.0.0`** |
+| Last release | `v1.0.0` (2026-11-30) |
+| **Next release** | **`v1.0.1`** |
 
 ## Version numbers
 
@@ -48,13 +48,13 @@ git push
 #    Font 404s are expected locally (see Invariants).
 
 # 3. package: validates the contract and writes build-info.json, zip lands in release/
-./scripts/package-release.sh 1.0.0
+./scripts/package-release.sh 1.0.1
 
 # 4. publish
-gh release create v1.0.0 --target "$(git rev-parse HEAD)" \
-  --title "pinball v1.0.0" \
+gh release create v1.0.1 --target "$(git rev-parse HEAD)" \
+  --title "pinball v1.0.1" \
   --notes "what changed, in one or two lines" \
-  release/pinball-v1.0.0-web.zip \
+  release/pinball-v1.0.1-web.zip \
   release/build-info.json
 ```
 
