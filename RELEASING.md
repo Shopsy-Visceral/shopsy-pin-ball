@@ -16,8 +16,8 @@ bundler, no Unity, no build step. The repo files *are* the build.
 | CDN folder | `pinball/` |
 | Entry | `games/pinball.html` |
 | Public URL | **TBD: confirm with the platform team before the first CDN promotion.** |
-| Last release | `v1.0.0` (2026-11-30) |
-| **Next release** | **`v1.0.1`** |
+| Last release | `v2.0.0` (2026-12-05) |
+| **Next release** | **`v2.0.1`** |
 
 ## Version numbers
 
@@ -79,7 +79,9 @@ bundles here, so it is met by the versioned CDN path (`pinball/v<version>/...`, 
 ## Invariants: changing any of these needs a heads-up
 
 - **`game: 'pinball'`** in the `postScore` message. The catalog keys scores off it.
-- **The score contract**: `window.parent.postMessage({ type: 'postScore', game: 'pinball', score }, '*')`.
+- **The score contract**: `window.parent.postMessage({ type: 'postScore', game: 'pinball', score, won }, '*')`.
+  `won` (boolean, added v2.0.0) = `score >= CONFIG.winScore`; the threshold defaults in `games/pinball.html` and is
+  overridable per deploy with `?win=NNNN` on the page URL. Additive: hosts that only read `score` are unaffected.
   There is no Shopsy SDK bridge in this game yet (no `AndroidBridge`, no profile gate, no reward ack).
   Wiring the bridge is a MAJOR bump.
 - **Catalog-provided fonts**: `../fonts/baloo-2-latin-{700,800}-normal.woff2` are served by the

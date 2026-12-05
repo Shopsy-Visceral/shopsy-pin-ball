@@ -39,6 +39,7 @@ body { background: #0D0824; color: #fff; font-family: 'Baloo 2', system-ui, sans
 .card { background: linear-gradient(#33246E, #1A1240); border: 3px solid var(--gold); border-radius: 28px; padding: 22px 28px 26px; min-width: 270px; box-shadow: 0 0 0 4px #6B4A12, 0 22px 44px rgba(0,0,0,.55), inset 0 2px 0 rgba(255,255,255,.15); }
 .card h2 { font-weight: 800; font-size: 38px; color: var(--saffron); text-shadow: 0 3px 0 #7A4300; }
 .nb { display: inline-block; margin-top: 4px; padding: 2px 12px 0; border-radius: 12px; background: var(--pink); font-weight: 800; font-size: 15px; box-shadow: 0 3px 0 #8E0C45; animation: pulse 1s infinite; }
+.tgt { margin-top: 6px; font-weight: 700; font-size: 14px; color: #CFC3FF; }
 .stat { display: flex; justify-content: center; gap: 32px; margin: 14px 0 20px; }
 .stat span { display: block; font-weight: 800; font-size: 30px; line-height: 1.1; }
 .stat small { font-size: 12px; color: #CFC3FF; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
@@ -60,11 +61,13 @@ body { background: #0D0824; color: #fff; font-family: 'Baloo 2', system-ui, sans
   <p class="tag" data-s="tag"></p>
   <button class="btn" id="play" data-s="play"></button>
   <p class="how" data-s="how"></p>
+  <p class="best" id="homeTarget"></p>
   <p class="best" id="homeBest"></p>
 </div>
 <div class="screen" id="end" hidden>
   <div class="card">
-    <h2 data-s="over"></h2>
+    <h2 id="endTitle"></h2>
+    <div class="tgt" id="endTarget"></div>
     <div class="nb" id="newBest" data-s="newBest" hidden></div>
     <div class="stat"><div><span id="stScore"></span><small data-s="score"></small></div><div><span id="stBest"></span><small data-s="best"></small></div></div>
     <button class="btn" id="again" data-s="again"></button>
@@ -78,14 +81,17 @@ const S = {
   tag: 'Raat ka mela, chamakte diye, aur ek chrome ball!',
   how: 'Screen ka left half = left flipper, right half = right flipper. Saare parcels giraao, phir pink Deal Zone mein Jackpot!',
   play: 'KHELO', launch: 'LAUNCH', pull: 'Neeche kheencho ya tap karo', tapL: '◀ TAP', tapR: 'TAP ▶',
-  ball: 'Ball', score: 'Score', best: 'Best', again: 'Phir khelo', over: 'Game Over', newBest: 'Naya best!',
+  ball: 'Ball', score: 'Score', best: 'Best', again: 'Phir khelo', over: 'Game Over', win: 'Jeet gaye!', lose: 'Bas thoda aur!', target: 'Target', newBest: 'Naya best!',
   saved: 'Ball saved!', next: 'Ek aur!', lastBall: 'Aakhri ball!',
   combo: ['Shabaash!', 'Kya baat!', 'Zabardast!', 'Dhamaal!'],
   parcels: 'Deal Zone khula!', jackpot: 'JACKPOT!', orbit: 'Rickshaw ride!', locked: 'Parcels giraao!', dzLit: 'DEAL ZONE LIT',
 };
 document.querySelectorAll('[data-s]').forEach((e) => { e.textContent = S[e.dataset.s]; });
+// ---------------- Game config (change here, or override per-deploy with ?win=NNNN in the page URL) ----------------
+const CONFIG = { winScore: 50000 }; // final score >= winScore = WIN, below = LOSE. ponytail: placeholder, calibrate from playtest scores.
+{ const w = Number(new URLSearchParams(location.search).get('win')); if (w > 0 && isFinite(w)) CONFIG.winScore = Math.round(w); }
 // SDK hook (bridge wires this later)
-function postScore(score) { console.log('postScore', score); try { window.parent.postMessage({ type: 'postScore', game: 'pinball', score }, '*'); } catch (e) {} }
+function postScore(score, won) { console.log('postScore', score, won); try { window.parent.postMessage({ type: 'postScore', game: 'pinball', score, won }, '*'); } catch (e) {} }
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => Math.round(n).toLocaleString('en-IN');
@@ -168,7 +174,7 @@ const sOver = () => [523, 392, 330, 262].forEach((f, i) => tone(f, .35, 'triangl
 const buzz = (ms) => { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms); } catch (e) {} };
 
 // ---------------- Table geometry (logical units, 400 x 750, y down = down the table) ----------------
-const W = 400, H = 750, BR = 8.5;
+const W = 400, H = 750, BR = 10.2; // 8.5 * 1.2: bigger for readability on phones (v1.0.1)
 const ARC = { cx: 200, cy: 262, r: 186 };
 const walls = [];
 function seg(ax, ay, bx, by, o) { walls.push(Object.assign({ ax, ay, bx, by, r: 0, e: .45, kind: 'wall', cool: 0 }, o)); }
@@ -189,8 +195,8 @@ const RAILS = [
   // why the guide ends at (110,662), over the pivot: ending lower/left left a V-pocket between the guide cap and the
   // flipper's pivot circle — a permanent trap, since the pivot circle doesn't move when you flip. Now the ball leaves the
   // guide past the top of the pivot circle and drops onto the falling side of the flipper.
-  [[44, 555], [44, 604], [110, 662]],   // left inlane guide
-  [[326, 555], [326, 604], [260, 662]], // right inlane guide
+  [[44, 555], [44, 612], [110, 662]],   // left inlane guide (bend at 612, not 604: 604 left 17 px vs the sling corner = BR 10.2 ball wedged)
+  [[326, 555], [326, 612], [260, 662]], // right inlane guide
 ];
 // why the roof: the up-target row was a flat shelf, so a ball landing gently on top could rest there. A shallow one-way roof
 // (drawn as a toran flag string) rolls it off to the sides; shots from below still pass up through it.
@@ -214,6 +220,9 @@ const PL = { rest: 724, pull: 0, holding: null, fire: 0 };
 const BULBS = []; for (let i = 0; i < 26; i++) { const a = Math.PI * (.04 + .92 * i / 25); BULBS.push({ x: ARC.cx + (ARC.r - 13) * Math.cos(a), y: ARC.cy - (ARC.r - 13) * Math.sin(a), c: ['pink', 'gold', 'white'][i % 3] }); }
 
 // ---------------- Physics constants (tune by feel) ----------------
+// why a clock scale, not lower G/VMAX/kicks: scaling the physics clock keeps every trajectory and bounce identical, just slower.
+// Retuning G alone makes shots floatier and changes where they land. Cost: flippers slow by the same factor (59 -> 69 ms swing).
+const SIM_SPEED = .85;
 const G = 1150;            // px/s^2 down the table
 const HZ = 480, DT = 1 / HZ;
 // why 480 Hz, not the brief's 120: at VMAX the ball moves 4 px/step (< half its radius) so it cannot cross even a zero-width wall,
@@ -401,7 +410,10 @@ function endGame() {
   state = 'over'; musicStop(); const best0 = store.get('pb-best', 0), nb = score > best0;
   if (nb) store.set('pb-best', score);
   $('stScore').textContent = fmt(score); $('stBest').textContent = fmt(Math.max(best0, score));
-  $('newBest').hidden = !nb; $('end').hidden = false; postScore(score); sOver();
+  const won = score >= CONFIG.winScore;
+  $('endTitle').textContent = won ? S.win : S.lose; $('endTarget').textContent = `${S.target}: ${fmt(CONFIG.winScore)}`;
+  $('newBest').hidden = !nb; $('end').hidden = false; postScore(score, won); sOver();
+  if (won) fireworks(7);
 }
 
 // ---------------- Juice ----------------
@@ -986,7 +998,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(resize);
 function update(dt) {
   RT += dt;
   if (PL.holding && PL.holding.kb) PL.pull = Math.min(1, (RT - PL.holding.t0) / .9);
-  if (active()) { acc += dt; while (acc >= DT) { step(); acc -= DT; } }
+  if (active()) { acc += dt * SIM_SPEED; while (acc >= DT) { step(); acc -= DT; } }
   else { acc = 0; FL.forEach((f) => { f.on = false; f.a = f.rest; f.w = 0; }); }
   if (state === 'drain') { drainT -= dt; if (drainT <= 0) { if (ballNo > 3) endGame(); else newBall(); } }
   SPINS.forEach((sp) => {
@@ -1027,6 +1039,7 @@ function frame(now) {
   update(dt);
   if ($('home').hidden) draw(); else drawHero(RT); // home is opaque: don't pay for a table nobody can see
 }
+$('homeTarget').textContent = `${S.target}: ${fmt(CONFIG.winScore)}`;
 const best0 = store.get('pb-best', 0); if (best0) $('homeBest').textContent = `${S.best}: ${fmt(best0)}`;
 resize(); requestAnimationFrame(frame);
 </script>

@@ -1,6 +1,6 @@
 // Gauntlet harness for games/pinball.html. Load in the page: await import('/tools/gauntlet.js?'+Date.now())
 // Drives the game's own update()/draw() at 60 fps with seeded randomness and checks invariants every physics step.
-/* global update, draw, step, start, launch, state, ball, FL, BUMP, TG, SLINGS, walls, DZ, ARC, H, BR, HZ, T, inPlay, score, parts, floats, mult, ballNo, PL, capT, rng */
+/* global SIM_SPEED, update, draw, step, start, launch, state, ball, FL, BUMP, TG, SLINGS, walls, DZ, ARC, H, BR, HZ, T, inPlay, score, parts, floats, mult, ballNo, PL, capT, rng */
 export function run({ seeds = 4, minutes = 5, mode = 'player', drawEvery = 20 } = {}) {
   const origRandom = Math.random, bestKey = 'pb-best', origBest = localStorage.getItem(bestKey); // bots must not touch the player's best
   const report = { issues: {}, games: [], callouts: 0, maxParts: 0, maxFloats: 0, simMin: 0 };
@@ -50,7 +50,7 @@ export function run({ seeds = 4, minutes = 5, mode = 'player', drawEvery = 20 } 
         if (state === 'play' && sp < 8 && !cradled) { stillT += 1 / 60; if (stillT > 2) { issue('stuck>2s', pos()); stillT = -999; } } else if (sp >= 8) stillT = 0;
         if (state === 'play' && ball.y < 600) { noFlipT += 1 / 60; if (noFlipT > 45) { issue('no-flipper-45s', pos()); noFlipT = -999; } } else noFlipT = 0;
         if (state === 'play') playT += 1 / 60;
-        if (state === 'capture') { if (capStart < 0) capStart = fr; if (fr - capStart > 90) issue('capture>1.5s', pos()); } else capStart = -1;
+        if (state === 'capture') { if (capStart < 0) capStart = fr; if (fr - capStart > 90 / SIM_SPEED) issue('capture>1.5s', pos()); } else capStart = -1;
         if (state === 'drain') { if (drainStart < 0) drainStart = fr; if (fr - drainStart > 170) issue('drain>2.8s', pos()); } else drainStart = -1; // 170 frames: a new best holds the drain 2.6 s for the fireworks finale
         if (state === 'plunge' && (Math.abs(ball.x - 371) > .1 || ball.y < 690)) issue('plunge-ball-misplaced', pos());
         if (score < lastScore || score !== Math.round(score)) issue('score-bad', { score, lastScore }); lastScore = score;
